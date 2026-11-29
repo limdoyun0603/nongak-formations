@@ -2774,6 +2774,9 @@ function updateSelectionCount() {
 //   - 내는·본·맺는 말고 다른 이름의 부분도 쓸 수 있음 (예: 호허굿 {호허부분, 오채질굿부분})
 // contexts: 실연 맥락(입장굿, 판굿일반 등)에 따라 다른 BPM. 예: {'입장굿':{min:76,max:97}, '판굿일반':{min:83,max:126}}
 //   - 같은 가락이 맥락에 따라 다르게 연주될 때 채움. bpm_min/max는 종합 범위로 유지.
+//   - max: null = 상한 없이 점점 빨라짐 (예: 다스름 ♩.=87~)
+//   - 맥락 값 안에 선택 필드: sections (그 맥락에서 부분별 BPM), sequence (차례로 들어가는 변형가락들의 BPM 배열),
+//     ref (가락 자체의 tempo_reference가 없을 때 이 값의 기준박), note (설명)
 // phrase_grouping: 실연에서 몇 가락 단위로 끊는지 (예: 자진호허굿은 2가락 단위로 많이 끊음). null 가능.
 // aliases: 다른 이름들
 // source: 이 값의 출처 (책 이름, 사용자 구술 등)
@@ -2787,20 +2790,28 @@ const gasrakList = [
   // 어름굿·기본
   { name: '일채',            bpm_min: null, bpm_max: null, bpm_typical: null,
     beat_structure: 'free', jangdan_per_gasrak: null, mari_per_jangdan: null,
-    notes: '어름굿, 3마당 등에 사용. 일정한 박자 없이 느리게 시작해 점점 빠르게. BPM/장단 개념이 잘 안 맞음.' },
+    notes: '어름굿, 3마당 등에 사용. 일정한 박자 없이 느리게 시작해 점점 빠르게. BPM/장단 개념이 잘 안 맞음. 4마당 부포춤(혼자)은 일채로 입장해 털어서 맺고 굿거리로, 끝도 이채덩더쿵 뒤 일채로 털고 맺어서 끝냄.' },
   { name: '이채',            bpm_min: 130,  bpm_max: 300,  bpm_typical: null,
     beat_structure: '2분박', tempo_reference: 'quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
     contexts: { '입장굿_어름굿부분': {min:130, max:300}, '1마당_마지막': {min:170, max:260},
-                '3마당': {min:160, max:180}, '4마당_잡색춤': {min:130, max:150} },
-    source: '보존회 책 (전체 M.M. ♩=130~300) + 사용자 진술 (1마당 마지막 ♩=170~260, 3마당 160~180, 4마당 잡색춤 130~150)',
+                '3마당': {min:160, max:180}, '4마당_잡색춤': {min:130, max:150},
+                '4마당_설장구(황규언)': {min:200, max:280, note:'다스름 다음. 배우진은 ♩.=200~280이라고 했으나 이채는 2분박이라 ♩로 저장 (확인 필요)'} },
+    source: '보존회 책 (전체 M.M. ♩=130~300) + 사용자 진술 (1마당 마지막 ♩=170~260, 3마당 160~180, 4마당 잡색춤 130~150, 설장구(황규언) 200~280)',
     notes: '어름굿 마무리, 1·3·4마당. 한 가락=1장단=4마디=8박. 입장굿 어름굿 부분에서는 전체 범위, 1마당 마지막(음매갱 후 일채같은 단계로 이어짐)에서는 170~260.' },
-  { name: '삼채',            bpm_min: 70,  bpm_max: 126, bpm_typical: null,
+  { name: '삼채',            bpm_min: 70,  bpm_max: 150, bpm_typical: null,
     beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 2, mari_per_jangdan: 4,
     contexts: { '입장굿': {min:76, max:97}, '판굿일반': {min:83, max:126},
                 '2마당_일광놀이·도둑잽이굿': {min:83, max:83}, '2마당_도둑잽이굿이후': {min:83, max:126},
-                '3마당_콩꺾자이후': {min:107, max:107}, '4마당_잡색춤': {min:70, max:115} },
+                '3마당_콩꺾자이후': {min:107, max:107}, '4마당_잡색춤': {min:70, max:115},
+                '4마당_통북놀이': {min:105, max:130, note:'소고춤 끝 삼채(된굿거리맺이 뒤)를 그대로 이어 치며 북들이 입장. 홑맺이로 맺고 끝남'},
+                '4마당_부포놀이(단체)': {min:100, max:150, note:'짝드름에서 넘어감. 홑맺이(150)로 맺음'},
+                '4마당_부포춤(혼자)': {min:95, max:130, note:'굿거리 다음. 홑맺이(130)로 맺음'},
+                '4마당_설장구(황규언)': {min:83, max:105, note:'굿거리맺이(83) 다음. 중간에 변형가락들이 차례로 들어감',
+                  sequence: [{min:105,max:105}, {min:93,max:93}, {min:93,max:115}, {min:115,max:115}, {min:115,max:127},
+                             {min:127,max:135}, {min:135,max:143}, {min:95,max:95}, {min:95,max:105}, {min:105,max:105},
+                             {min:105,max:113}, {min:113,max:113}, {min:105,max:105}] } },
     aliases: ['덧배기', '자진모리', '느린삼채'],
-    source: '보존회 책 (판굿일반 ♩.=83~126) + 사용자 진술 (입장굿 76~97, 2마당 일광놀이·도둑잽이굿까지 83, 3마당 콩꺾자 이후 107, 4마당 잡색춤 70~115)',
+    source: '보존회 책 (판굿일반 ♩.=83~126) + 사용자 진술 (입장굿 76~97, 2마당 일광놀이·도둑잽이굿까지 83, 3마당 콩꺾자 이후 107, 4마당 잡색춤 70~115, 통북놀이 105~130, 부포놀이 100~150, 부포춤(혼자) 95~130, 설장구(황규언) 83~105와 변형 13개)',
     notes: '한 가락=2장단, 한 장단=4마디=12박 (12/8박). 한 가락 총 24박. "느린삼채"로도 불림 (된삼채와 대비). 입장굿에서는 판굿보다 느리게 침 (분위기 돋우는 정도). 2마당은 일광놀이·도둑잽이굿까지 83, 그 뒤로 빨라져 홑맺이(126)로 이어짐 (2마당_도둑잽이굿이후의 상한 126은 판굿일반 값).' },
   { name: '된삼채',          bpm_min: 126, bpm_max: 150, bpm_typical: null,
     beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 2, mari_per_jangdan: 4,
@@ -2809,9 +2820,9 @@ const gasrakList = [
     notes: '삼채와 박자 구조 동일, BPM만 더 빠름. 2마당에서는 음매개갱(126) 뒤 150까지 올려서 겹맺이(150)로 넘어감.' },
   { name: '굿거리',          bpm_min: 50, bpm_max: 63, bpm_typical: null,
     beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
-    contexts: { '4마당_소고춤': {min:50, max:60} },
-    source: '보존회 책 (M.M. ♩.=50~63) + 사용자 진술 (4마당 소고춤 50~60)',
-    notes: '삼채와 구조 동일(12/8박)이나 약 2배 느림. 한 가락=1장단=12박. 삼채 한 가락(24박)과 절대 시간이 비슷. 4마당 악기춤의 기본.' },
+    contexts: { '4마당_소고춤': {min:50, max:60}, '4마당_부포춤(혼자)': {min:50, max:60}, '4마당_설장구(황규언)': {min:50, max:57} },
+    source: '보존회 책 (M.M. ♩.=50~63) + 사용자 진술 (4마당 소고춤 50~60, 부포춤(혼자) 50~60, 설장구(황규언) 50~57)',
+    notes: '삼채와 구조 동일(12/8박)이나 약 2배 느림. 한 가락=1장단=12박. 삼채 한 가락(24박)과 절대 시간이 비슷. 4마당 악기춤의 기본. 소고춤·설장구에서는 굿거리맺이로 맺고 넘어감.' },
 
   // 입장굿 — 질굿은 굿거리 계열, 뒤쪽 반 장단에 따라 두 변종
   { name: '질굿-굿거리',     bpm_min: 45, bpm_max: 50, bpm_typical: null,
@@ -2863,11 +2874,17 @@ const gasrakList = [
     beat_structure: '2분박', tempo_reference: 'quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
     source: '보존회 책 (M.M. ♩=95~112)',
     notes: '2마당, 달팽이진 5개. 한 가락=1장단=4마디×2박=8박. 오방진과 장단 구조 동일하여 자연스러운 전환 가능.' },
-  { name: '홑맺이',          bpm_min: 126, bpm_max: 130, bpm_typical: 126,
+  { name: '홑맺이',          bpm_min: 126, bpm_max: 150, bpm_typical: 126,
     beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 5, mari_per_jangdan: 4,
-    contexts: { '2마당': {min:126, max:126} },
-    source: '가락보 2026 사전전수 ver. + 보존회 책 (M.M. ♩.=126~130) + 사용자 진술 (2마당 126으로 정함)',
-    notes: '2마당 쇠놀이. 본 가락 5장단. 삼채 계열 (3분박). 신호가락 별도 존재.' },
+    contexts: { '2마당': {min:126, max:126},
+                '4마당_소고춤(된굿거리맺이)': {min:130, max:130},
+                '4마당_통북놀이': {min:130, max:130, note:'값은 말하지 않았으나 "홑맺이는 앞 삼채에서 이어지는 속도"라는 배우진 규칙으로 삼채 끝(130)에 맞춤'},
+                '4마당_부포놀이(단체)': {min:150, max:150},
+                '4마당_부포춤(혼자)': {min:130, max:130},
+                '4마당_부포춤(혼자)_바로한번더': {min:130, max:150, note:'홑맺이를 한 번 한 뒤 바로 다시 맺을 때 더 빠르게'} },
+    aliases: ['된굿거리맺이'],
+    source: '가락보 2026 사전전수 ver. + 보존회 책 (M.M. ♩.=126~130) + 사용자 진술 (2마당 126으로 정함, 4마당 130~150)',
+    notes: '2마당 쇠놀이. 본 가락 5장단. 삼채 계열 (3분박). 신호가락 별도 존재. 앞에 치던 삼채의 속도에서 이어짐. 4마당 소고춤의 "된굿거리맺이"는 홑맺이와 같은 가락.' },
   { name: '음매개갱',        bpm_min: 110, bpm_max: 126, bpm_typical: 126,
     beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
     contexts: { '2마당': {min:126, max:126} },
@@ -2888,7 +2905,8 @@ const gasrakList = [
     beat_structure: 'free', tempo_reference: null,
     jangdan_per_gasrak: null, mari_per_jangdan: null,
     source: '가락보 2026 사전전수 ver. + 사용자 진술',
-    notes: '3마당 시작. 인사굿으로 시작해 점점 빨라지다가 난타로 끝남. 중간에는 꽹과리를 막고 치는 고유 부분(일채와도 다름)이 있음. 신호가락(=인사가락) 별도.' },
+    contexts: { '4마당_부포놀이(단체)': {min:50, max:null, ref:'dotted_quarter', note:'꽹과리들이 인사굿에 이어 ♩.=50으로 시작하며 입장. 맺을 때 점점 빨라지다가 털어서 맺음'} },
+    notes: '3마당 시작. 인사굿으로 시작해 점점 빨라지다가 난타로 끝남. 중간에는 꽹과리를 막고 치는 고유 부분(일채와도 다름)이 있음. 신호가락(=인사가락) 별도. 4마당 부포놀이(단체)의 입장 가락이기도 함.' },
   { name: '열두마치',        bpm_min: 320, bpm_max: 320, bpm_typical: 320,
     beat_structure: '혼합박', tempo_reference: 'quarter',
     jangdan_per_gasrak: 3, mari_per_jangdan: null, beats_per_jangdan: [13, 13, 13],
@@ -2935,23 +2953,52 @@ const gasrakList = [
   { name: '이채덩더쿵',      bpm_min: 180, bpm_max: 300, bpm_typical: null,
     beat_structure: '2분박', tempo_reference: 'quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
     aliases: ['이덩'],
-    contexts: { '3마당': {min:180, max:240}, '3마당_끝(일채처럼)': {min:240, max:300}, '4마당_소고춤': {min:180, max:200} },
-    source: '보존회 책 (M.M. ♩=180~300) + 사용자 진술 (3마당 180~240 → 끝 240~300, 4마당 소고춤 180~200)',
+    contexts: { '3마당': {min:180, max:240}, '3마당_끝(일채처럼)': {min:240, max:300}, '4마당_소고춤': {min:180, max:200},
+                '4마당_부포춤(혼자)': {min:180, max:240, note:'홑맺이 뒤. 일채로 털고 맺어서 끝. 배우진은 ♩.=180~240이라고 했으나 이채덩더쿵은 2분박이라 ♩로 저장 (확인 필요)'} },
+    source: '보존회 책 (M.M. ♩=180~300) + 사용자 진술 (3마당 180~240 → 끝 240~300, 4마당 소고춤 180~200, 부포춤(혼자) 180~240)',
     notes: '3·4마당, 개인 기량 부분. 이채와 박자 구조 동일 (1장단=4마디×2박=8박). 3마당: 이채(160~180)에서 넘어와 180~240으로 치다가 빨라져 240~300쯤 되면 일채처럼 치다 털어서 마무리. 4마당 소고춤: 이채덩더쿵으로 입장(180~200), 200 이상이 되면 털어서 맺고 굿거리(♩.=50~60)로 넘어감.' },
-  // 4마당
-  { name: '반굿거리',        bpm_min: null, bpm_max: null, bpm_typical: null,
-    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
-    notes: '4마당 악기춤. 굿거리보다 조금 빠름.' },
-  { name: '된굿거리',        bpm_min: null, bpm_max: null, bpm_typical: null,
-    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
-    notes: '4마당 악기춤. 굿거리·반굿거리보다 빠름.' },
+  // 4마당 (구정놀이)
+  { name: '굿거리맺이',      bpm_min: 60, bpm_max: 83, bpm_typical: null,
+    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 4, mari_per_jangdan: 4,
+    contexts: { '4마당_소고춤': {min:60, max:70, sections: { '첫 장단': {min:60, max:60}, '나머지 세 장단': {min:70, max:70} },
+                                note:'굿거리를 맺고 반굿거리로 넘어감'},
+                '4마당_설장구(황규언)': {min:83, max:83, note:'굿거리를 맺고 삼채로 넘어감'} },
+    source: '사용자 진술',
+    notes: '4마당. 굿거리를 맺는 가락, 네 장단 길이. 소고춤에서는 첫 장단을 좀 느리게(♩.=60) 치고 나머지 세 장단은 ♩.=70.' },
+  { name: '반굿거리',        bpm_min: 70, bpm_max: 95, bpm_typical: null,
+    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 2, mari_per_jangdan: 4,
+    contexts: { '4마당_소고춤': {min:70, max:95} },
+    source: '사용자 진술',
+    notes: '4마당 소고춤. 느린삼채와 같은 가락을 소고춤에서 반굿거리라고 부름 (그래서 박자 구조도 삼채: 2장단). 굿거리맺이 다음, 빨라지다가 반굿거리맺이로 맺음.' },
+  { name: '반굿거리맺이',    bpm_min: 95, bpm_max: 95, bpm_typical: 95,
+    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 4, mari_per_jangdan: 4,
+    contexts: { '4마당_소고춤': {min:95, max:95} },
+    source: '사용자 진술',
+    notes: '4마당 소고춤. 네 장단 길이, 처음부터 끝까지 속도 같음(♩.=95). 다음은 된굿거리.' },
+  { name: '된굿거리',        bpm_min: 95, bpm_max: 140, bpm_typical: null,
+    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 2, mari_per_jangdan: 4,
+    contexts: { '4마당_소고춤': {min:95, max:140} },
+    source: '사용자 진술',
+    notes: '4마당 소고춤. 빠른 삼채와 같은 가락을 소고춤에서 된굿거리라고 부름 (박자 구조도 삼채: 2장단). 반굿거리맺이 다음, 된굿거리맺이(=홑맺이, ♩.=130)로 맺고 삼채로 이어짐.' },
+  { name: '짝드름',          bpm_min: 75, bpm_max: 100, bpm_typical: null,
+    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: null, mari_per_jangdan: 4,
+    contexts: { '4마당_부포놀이(단체)': {min:75, max:100} },
+    aliases: ['짝두름'],
+    source: '사용자 진술',
+    notes: '4마당 부포놀이(단체). 벙어리일채 다음. 꽹과리들이 두 줄로 마주 보고 서서 한 줄씩 가락을 주고받음. 삼채 박자. 하다가 일반 삼채로 넘김.' },
+  { name: '다스름',          bpm_min: 87, bpm_max: null, bpm_typical: 87,
+    beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: null, mari_per_jangdan: 4,
+    contexts: { '4마당_설장구(황규언)': {min:87, max:null, note:'설장구의 첫 가락. ♩.=87에서 시작해 점점 빨라짐. 다음은 이채'} },
+    source: '사용자 진술 (보존회 책에 실린 황규언의 설장구)',
+    notes: '4마당 설장구. 삼채 박자. ♩.=87부터 점점 빨라짐 (상한 없음).' },
   { name: '된이채',          bpm_min: null, bpm_max: null, bpm_typical: null,
     beat_structure: '2분박', tempo_reference: 'quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
-    notes: '4마당 부포춤 마무리. 이채와 박자 구조 동일, BPM만 더 빠름.' },
+    notes: '4마당 부포춤 마무리. 이채와 박자 구조 동일, BPM만 더 빠름. (2026-11-29 배우진이 알려 준 부포놀이·부포춤 순서에는 나오지 않음)' },
   // 마무리
   { name: '인사굿',          bpm_min: 50, bpm_max: 50, bpm_typical: 50,
     beat_structure: '3분박', tempo_reference: 'dotted_quarter', jangdan_per_gasrak: 1, mari_per_jangdan: 4,
-    source: '가락보 2026 사전전수 ver. + 보존회 책 (M.M. ♩.=50)',
+    contexts: { '4마당_부포놀이(단체)': {min:50, max:50, note:'통북놀이 삼채를 맺은 뒤, 꽹과리들이 인사굿 후 벙어리일채로 입장'} },
+    source: '가락보 2026 사전전수 ver. + 보존회 책 (M.M. ♩.=50) + 사용자 진술 (4마당 부포놀이 50)',
     notes: '판굿 종료. 진형 자유. 인사굿 × 2번 (원진 안/밖). 굿거리 계열 (3분박). 1장단.' },
 ];
 
@@ -2970,8 +3017,11 @@ function refreshGasrakDropdown() {
   const matching = [];
   const undefined_ = [];
   for (const g of gasrakList) {
-    if (g.bpm_min != null && g.bpm_max != null) {
-      if (currentBPM >= g.bpm_min && currentBPM <= g.bpm_max) {
+    if (g.bpm_min != null) {
+      // bpm_max가 null이면 상한 없음 (점점 빨라지는 가락). 같은 기준박 가락들 중 가장 빠른 값까지만 어울린다고 봄
+      const hi = g.bpm_max != null ? g.bpm_max
+        : Math.max(...gasrakList.filter(o => o.tempo_reference === g.tempo_reference && o.bpm_max != null).map(o => o.bpm_max));
+      if (currentBPM >= g.bpm_min && currentBPM <= hi) {
         matching.push(g);
       }
     } else {
@@ -2989,9 +3039,10 @@ function refreshGasrakDropdown() {
       const beatTag = g.beat_structure ? ` ${g.beat_structure}` : '';
       const noteSym = g.tempo_reference === 'dotted_quarter' ? '♩.' :
                      g.tempo_reference === 'quarter' ? '♩' : 'BPM';
+      const rng = g.bpm_max == null ? `${g.bpm_min}~` : `${g.bpm_min}–${g.bpm_max}`;
       opt.textContent = g.bpm_typical
-        ? `${g.name}${beatTag} (${noteSym}=${g.bpm_min}–${g.bpm_max}, 표준 ${g.bpm_typical})`
-        : `${g.name}${beatTag} (${noteSym}=${g.bpm_min}–${g.bpm_max})`;
+        ? `${g.name}${beatTag} (${noteSym}=${rng}, 표준 ${g.bpm_typical})`
+        : `${g.name}${beatTag} (${noteSym}=${rng})`;
       og.appendChild(opt);
     }
     sel.appendChild(og);
