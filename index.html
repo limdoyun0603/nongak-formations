@@ -44,6 +44,8 @@ canvas{border:2px solid #e94560;border-radius:8px;cursor:crosshair;display:block
 .keyframe-item{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:4px;cursor:pointer;font-size:12px;border:1px solid transparent;margin-bottom:4px;transition:all .15s}
 .keyframe-item:hover{background:#eef1f6}
 .keyframe-item.active{border-color:#e94560;background:#fdecef}
+.keyframe-item.playing{border-color:#e94560;background:#e94560;color:#fff}
+.keyframe-item.playing .num,.keyframe-item.playing .del{color:#fff}
 .keyframe-item .num{color:#e94560;font-weight:700;min-width:24px}
 .keyframe-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .keyframe-item .del{color:#aab;cursor:pointer;font-size:14px;padding:0 4px}
@@ -80,6 +82,8 @@ canvas{border:2px solid #e94560;border-radius:8px;cursor:crosshair;display:block
 .autorot-speed{font-size:12px;color:#5a6278;display:inline-flex;align-items:center;gap:4px}
 .garak-marks{display:inline-flex;flex-wrap:wrap;gap:4px;font-size:11px;color:#5a6278;align-items:center}
 .garak-marks .mk{display:inline-flex;align-items:center;gap:3px;background:#f1f3f7;border:1px solid #d8dde6;border-radius:10px;padding:1px 4px 1px 8px;font-variant-numeric:tabular-nums}
+.garak-marks .mk .go{cursor:pointer}
+.garak-marks .mk .go:hover{text-decoration:underline}
 .garak-marks .mk button{border:0;background:none;color:#8a90a0;cursor:pointer;font-size:11px;padding:0 3px}
 .garak-marks .mk button:hover{color:#e94560}
 .garak-badge{position:absolute;left:8px;bottom:8px;z-index:22;display:none;background:rgba(26,26,46,.78);color:#fff;font-size:12px;padding:3px 10px;border-radius:12px;pointer-events:none}
@@ -205,8 +209,8 @@ canvas{border:2px solid #e94560;border-radius:8px;cursor:crosshair;display:block
       <div class="playback-controls">
         <button class="btn" id="btnPlayback">▶ 재생</button>
         <button class="btn" id="btnPlayAccel" title="점점 빨라지는 가속 재생">▶▶ 가속</button>
-        <button class="btn" id="btnPrev">◀</button>
-        <button class="btn" id="btnNext">▶</button>
+        <button class="btn" id="btnPrev" title="이전 동작(녹화가 있을 때) 또는 이전 키프레임 (←)">◀</button>
+        <button class="btn" id="btnNext" title="다음 동작(녹화가 있을 때) 또는 다음 키프레임 (→)">▶</button>
         <span class="speed-group">
           <label style="font-size:11px">속도</label>
           <input type="range" id="playSpeed" min="200" max="2000" value="800">
@@ -1694,6 +1698,7 @@ let isRecording = false;
 // clip = {frames: [snapshot, ...], times: [ms, ...]}. times[k] = 클립 시작 후 k번째 프레임의 경과 시간(ms).
 // snapshot = [{x,y,heading,detached,sitting}, ...]
 let recordedClips = [];
+let selectedClip = null; // 재생을 시작할 동작 (목록에서 고름). null이면 처음부터
 let currentClip = null;   // 녹화 중인 현재 드래그의 클립
 let lastSnapshotTime = 0;
 let clipStartTime = 0;
@@ -3128,20 +3133,23 @@ function renderKeyframes() {
   const list = document.getElementById('keyframesList');
   list.innerHTML = '';
   // 녹화된 동작 클립 목록 (있으면 먼저 표시)
+  if (selectedClip != null && selectedClip >= recordedClips.length) selectedClip = null;
   recordedClips.forEach((clip, i) => {
     const div = document.createElement('div');
-    div.className = 'keyframe-item';
-    const frames = clip.frames.length;
-    div.innerHTML = `<span class="num">▶${i+1}</span><span class="name">동작 ${i+1} (${frames}프레임)</span><span class="del" data-clip="${i}">✕</span>`;
+    div.className = 'keyframe-item' + (i === selectedClip ? ' active' : '');
+    div.dataset.clipItem = i;
+    const st = clipStartOffset(i), dur = clipDur(clip);
+    div.title = '누르면 이 동작의 시작으로 가고, ▶ 재생을 누르면 여기서부터 재생 (재생 중에 누르면 여기로 건너뜀)';
+    div.innerHTML = `<span class="num">▶${i+1}</span><span class="name">동작 ${i+1} · ${fmtMs(st)}~${fmtMs(st + dur)}</span><span class="del" data-clip="${i}">✕</span>`;
     div.addEventListener('click', (e) => {
       if (e.target.classList.contains('del')) {
-        recordedClips.splice(parseInt(e.target.dataset.clip), 1);
+        const k = parseInt(e.target.dataset.clip);
+        recordedClips.splice(k, 1);
+        if (selectedClip != null) selectedClip = selectedClip === k ? null : selectedClip > k ? selectedClip - 1 : selectedClip;
         renderKeyframes();
         return;
       }
-      // 클릭 시 그 클립의 마지막 프레임(동작 완료 상태)으로 스냅
-      applySnapshot(clip.frames[clip.frames.length - 1]);
-      draw();
+      selectClip(i);
     });
     list.appendChild(div);
   });
@@ -3191,10 +3199,38 @@ function showCoords(idx) {
   document.getElementById('coordOutput').textContent = text;
 }
 
+// 목록에서 동작 고르기: 그 동작의 시작 모습으로 가고, 재생 중이면 거기로 건너뜀
+function selectClip(i) {
+  if (i == null || i < 0 || i >= recordedClips.length) return;
+  selectedClip = i;
+  if (isPlaying) { stopPlayback(); playRecordedClips(i, 0); }
+  else { stopAutoRotate(true); applySnapshot(recordedClips[i].frames[0]); draw(); }
+  renderKeyframes();
+  const el = document.querySelector(`#keyframesList [data-clip-item="${i}"]`);
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+// 재생 중인 동작을 목록에서 칠함 (가벼운 갱신)
+function markPlayingClip(ci) {
+  document.querySelectorAll('#keyframesList [data-clip-item]').forEach(el => {
+    const on = ci != null && +el.dataset.clipItem === ci;
+    el.classList.toggle('playing', on);
+    if (on) el.scrollIntoView({ block: 'nearest' });
+  });
+}
+// 동작 안의 시각 t(ms)에 해당하는 프레임 번호
+function frameAt(ci, t) {
+  const c = recordedClips[ci];
+  if (!c.times) return Math.min(c.frames.length - 1, Math.round(t / 16));
+  let k = 0;
+  while (k + 1 < c.times.length && c.times[k + 1] <= t) k++;
+  return k;
+}
+
 // Playback
 // 동작 클립 재생: 녹화된 각 클립의 프레임을 실제 순서대로 재생.
 // 각 프레임 사이를 짧게 보간해 부드럽게. 클립 사이에는 잠깐 멈춤.
-function playRecordedClips() {
+// startClip/startFrame: 여기서부터 재생 (생략하면 목록에서 고른 동작, 고른 게 없으면 처음부터)
+function playRecordedClips(startClip, startFrame) {
   if (recordedClips.length === 0) { showToast('녹화된 동작이 없습니다.'); return; }
   if (isPlaying) { stopPlayback(); return; }
   stopAutoRotate(true);
@@ -3203,14 +3239,17 @@ function playRecordedClips() {
   btn.textContent = '⏹ 정지';
   btn.classList.add('active');
 
-  // 첫 클립 첫 프레임으로 스냅
-  applySnapshot(recordedClips[0].frames[0]);
+  if (startClip == null) startClip = selectedClip != null && selectedClip < recordedClips.length ? selectedClip : 0;
+  startFrame = Math.max(0, Math.min(recordedClips[startClip].frames.length - 1, startFrame || 0));
+  const c0 = recordedClips[startClip];
+  applySnapshot(c0.frames[startFrame]);
   draw();
 
   const FRAME_MS = 16;      // 시각 정보가 없는 클립의 프레임 간격
   const CLIP_GAP_MS = 500;  // 클립 사이 멈춤
-  let clipIdx = 0, frameIdx = 1;
-  playPos = { clip: 0, t: 0 }; updateGarakBadge();
+  let clipIdx = startClip, frameIdx = startFrame + 1;
+  playPos = { clip: clipIdx, t: c0.times ? c0.times[startFrame] : startFrame*FRAME_MS }; updateGarakBadge();
+  markPlayingClip(clipIdx);
 
   // 녹화된 실제 시각이 있으면 그 간격대로 (드래그 중 멈춘 순간까지 재현)
   function frameDelay(clip, k) {
@@ -3232,6 +3271,7 @@ function playRecordedClips() {
       applySnapshot(recordedClips[clipIdx].frames[0]);
       draw();
       playPos = { clip: clipIdx, t: 0 }; updateGarakBadge();
+      markPlayingClip(clipIdx);
       // 앞 동작에 바로 이어 녹화된 동작(joined)은 멈추지 않고 이어서 재생
       playTimer = setTimeout(tick, recordedClips[clipIdx].joined ? FRAME_MS : CLIP_GAP_MS);
       return;
@@ -3279,8 +3319,16 @@ function renderGarakMarks() {
   box.textContent = '';
   for (const m of allGarakMarks()) {
     const chip = document.createElement('span'); chip.className = 'mk';
-    chip.title = `동작 ${m.ci + 1}의 ${(m.t/1000).toFixed(1)}초`;
-    chip.append(`${fmtMs(m.at)} ${m.name}`);
+    chip.title = `동작 ${m.ci + 1}의 ${(m.t/1000).toFixed(1)}초 — 누르면 여기서부터 재생`;
+    const go = document.createElement('span'); go.className = 'go';
+    go.textContent = `${fmtMs(m.at)} ${m.name}`;
+    go.addEventListener('click', () => {
+      if (isRecording) { showToast('녹화 중에는 건너뛸 수 없습니다'); return; }
+      if (isPlaying) stopPlayback();
+      selectedClip = m.ci; renderKeyframes();
+      playRecordedClips(m.ci, frameAt(m.ci, m.t));
+    });
+    chip.append(go);
     const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.setAttribute('aria-label', `${m.name} 표시 지우기`);
     del.addEventListener('click', () => { recordedClips[m.ci].events.splice(m.ei, 1); renderGarakMarks(); updateGarakBadge(); });
     chip.append(del); box.append(chip);
@@ -3376,6 +3424,7 @@ document.getElementById('btnPlayback').addEventListener('click', () => {
 function stopPlayback() {
   isPlaying = false;
   playPos = null; updateGarakBadge();
+  markPlayingClip(null);
   clearTimeout(playTimer);
   document.getElementById('btnPlayback').textContent = '▶ 재생';
   document.getElementById('btnPlayback').classList.remove('active');
@@ -3443,6 +3492,7 @@ function animateToKeyframe(idx, duration, onDone) {
 }
 
 document.getElementById('btnPrev').addEventListener('click', () => {
+  if (recordedClips.length > 0) { selectClip(selectedClip == null ? 0 : Math.max(0, selectedClip - 1)); return; }
   if (keyframes.length === 0) return;
   activeKeyframe = Math.max(0, activeKeyframe - 1);
   loadKeyframe(activeKeyframe);
@@ -3450,6 +3500,7 @@ document.getElementById('btnPrev').addEventListener('click', () => {
 });
 
 document.getElementById('btnNext').addEventListener('click', () => {
+  if (recordedClips.length > 0) { selectClip(selectedClip == null ? 0 : Math.min(recordedClips.length - 1, selectedClip + 1)); return; }
   if (keyframes.length === 0) return;
   activeKeyframe = Math.min(keyframes.length - 1, activeKeyframe + 1);
   loadKeyframe(activeKeyframe);
@@ -3655,6 +3706,7 @@ function applyRecordFile(data) {
   const dx = (stageW - sw) / 2, dy = (stageH - sh) / 2;
 
   // 동작 클립
+  selectedClip = null;
   recordedClips = data.clips.map(c => {
     const frames = c.frames.map(f => decodeSnap(f, dx, dy));
     const times = (Array.isArray(c.times) && c.times.length === frames.length) ? c.times.slice() : undefined;
